@@ -56,7 +56,7 @@ public static partial class DatabaseBootstrap
 
         try
         {
-            await using SqlConnection masterConn = new SqlConnection(builder.ConnectionString);
+            await using SqlConnection masterConn = new(builder.ConnectionString);
             await masterConn.OpenAsync(cancellationToken);
 
             await EnsureDatabaseExistsAsync(masterConn, catalog, cancellationToken);
@@ -70,7 +70,7 @@ public static partial class DatabaseBootstrap
         // Connect to target DB
         builder.InitialCatalog = catalog;
 
-        await using SqlConnection dbConn = new SqlConnection(builder.ConnectionString);
+        await using SqlConnection dbConn = new(builder.ConnectionString);
 
         try
         {
@@ -175,7 +175,7 @@ public static partial class DatabaseBootstrap
 
             try
             {
-                await using SqlCommand cmd = new SqlCommand(batches[i], connection)
+                await using SqlCommand cmd = new(batches[i], connection)
                 {
                     CommandTimeout = 0
                 };
