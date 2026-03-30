@@ -8,24 +8,6 @@
 - [Node.js](https://nodejs.org/) (Vite + React client when the client is not running in Docker)
 - Docker + Docker Compose (optional). Docker Desktop is one option on macOS/Windows; any compatible Docker Engine + Compose is fine.
 
-### SQL Server in Docker + local IDE (VS Code or Visual Studio)
-
-Use this when SQL runs in a container (start it with **`docker compose up -d sql`**) and you start the API (and optional client) from an IDE—not the full `docker compose up` stack.
-
-1. From the repo root, start only SQL Server and wait until it is healthy (Docker Desktop or CLI shows the container ready):
-
-   ```bash
-   docker compose up -d sql
-   ```
-
-2. **First IDE startup only:** set **`Northwind:ApplyInstnwndOnStartup`** to **`true`** in `NorthwindTraders.Api/appsettings.Development.json` (or in [.NET user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) for that project). If you omit the key, the API defaults this flag to **`true`** (see `DatabaseBootstrap`) so the **Northwind** database and `Database/instnwnd.sql` can be applied when `dbo.Products` is missing.
-
-3. Start the app from **VS Code** (e.g. **Cmd+Shift+B** / **Ctrl+Shift+B** using [`.vscode/tasks.json`](.vscode/tasks.json), or `dotnet run --project NorthwindTraders.Api` plus `npm run dev` in the client) or from **Visual Studio** (e.g. **StartApp** launch profile, **F5**).
-
-4. **After the first successful run** (database and seed are in place): set **`Northwind:ApplyInstnwndOnStartup`** to **`false`** in `appsettings.Development.json` or user secrets. **Keep it `false` for every later StartApp / F5 / build-task run** so startup does not repeat catalog bootstrap. Set it back to **`true`** only if you intentionally reset SQL (e.g. removed the `sql-data` volume) and need to seed again.
-
-`ConnectionStrings:Northwind` for the default compose SQL port is already aligned with `appsettings.Development.json` (`127.0.0.1`, port **1433**). If you change **`MSSQL_SA_PASSWORD`**, use the same password in that connection string.
-
 ### Docker full stack
 
 From the repository root:
@@ -36,45 +18,21 @@ docker compose up --build
 
 Open [http://localhost:8080](http://localhost:8080). Ports: client **8080**, API **5249**, SQL Server **1433**.
 
-Optional SA password (must meet SQL Server complexity rules):
-
-```bash
-MSSQL_SA_PASSWORD='Your_strong_password123!' docker compose up --build
-```
-
-The API waits for SQL Server’s health check before starting. For the **first** run against an empty SQL instance, set **`Northwind:ApplyInstnwndOnStartup`** to **`true`** (or rely on the default when the setting is omitted — see `DatabaseBootstrap`) so the **Northwind** database is created and `Database/instnwnd.sql` is applied when `dbo.Products` is missing. **After** that initial startup succeeds, set it to **`false`** in `appsettings.Development.json` (or user secrets) for normal day-to-day work so startup does not re-run catalog bootstrap checks.
-
 **Apple Silicon:** the SQL Server image is `linux/amd64`; Docker runs it under emulation (slower but consistent).
 
-### Start on macOS
+### SQL Server in Docker + local IDE (VS Code or Visual Studio)
 
-**Full stack** — same as [Docker full stack](#docker-full-stack) above (`docker compose up --build`, then [http://localhost:8080](http://localhost:8080)).
+1. From the repo root, start only SQL Server and wait until it is healthy (Docker Desktop or CLI shows the container ready):
 
-**SQL in Docker only, API + client on the machine** — follow [SQL Server in Docker + local IDE](#sql-server-in-docker--local-ide-vs-code-or-visual-studio). On macOS, typical flow: `docker compose up -d sql`, then **Cmd+Shift+B** in VS Code (see [`.vscode/tasks.json`](.vscode/tasks.json)), or manually `dotnet run --project NorthwindTraders.Api` and in `NorthwindTraders.Client` run `npm install && npm run dev` (dev UI: [http://localhost:3000](http://localhost:3000), Vite proxies `/api`).
+   ```bash
+   docker compose up -d sql
+   ```
 
-### Start on Windows
+2. **First IDE startup only:** set **`Northwind:ApplyInstnwndOnStartup`** to **`true`** in `NorthwindTraders.Api/appsettings.json`.
 
-**Full stack** — same as [Docker full stack](#docker-full-stack) above:
+3. Start the app from **VS Code** (e.g. **Cmd+Shift+B** / **Ctrl+Shift+B** using [`.vscode/tasks.json`](.vscode/tasks.json), or `dotnet run --project NorthwindTraders.Api` plus `npm install` + `npm run dev` in the client) or from **Visual Studio** (e.g. **StartApp** launch profile, **F5**).
 
-```powershell
-docker compose up --build
-```
-
-Then open [http://localhost:8080](http://localhost:8080).
-
-**SQL in Docker only + VS Code** — follow [SQL Server in Docker + local IDE](#sql-server-in-docker--local-ide-vs-code-or-visual-studio). Typical flow: `docker compose up -d sql`, then **Ctrl+Shift+B** (see [`.vscode/tasks.json`](.vscode/tasks.json)).
-
-**SQL in Docker only + Visual Studio** — same steps (SQL with `docker compose up -d sql`, first run with **`ApplyInstnwndOnStartup`** **`true`**, then **`false`** on every later **StartApp** / **F5**): see [SQL Server in Docker + local IDE](#sql-server-in-docker--local-ide-vs-code-or-visual-studio). Open the solution, pick **StartApp**, **F5** after SQL is up.
-
-### Tests
-
-From the repository root:
-
-```bash
-dotnet test
-```
-
-Tests use an in-memory EF Core provider (`appsettings.Testing.json` sets `Database:Provider` to `InMemory`).
+4. **After the first successful run** (database and seed are in place): set **`Northwind:ApplyInstnwndOnStartup`** to **`false`** in `appsettings.Development.json` or user secrets. **Keep it `false` for every later StartApp / F5 / build-task run** so startup does not repeat catalog bootstrap. Set it back to **`true`** only if you intentionally reset SQL (e.g. removed the `sql-data` volume) and need to seed again.
 
 ### Regenerating EF models (database-first)
 

@@ -9,7 +9,6 @@ builder.AddWebServices();
 WebApplication app = builder.Build();
 
 await app.InitializeApplicationAsync();
-await app.WarmUpDataAccessAsync();
 
 app.ConfigureMiddleware();
 app.ConfigureEndpoints();
