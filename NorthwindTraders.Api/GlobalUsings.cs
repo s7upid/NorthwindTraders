@@ -15,7 +15,7 @@ global using NorthwindTraders.Api.Models.Requests;
 global using NorthwindTraders.Api.Observability;
 global using NorthwindTraders.Api.Validation;
 global using NorthwindTraders.Data;
-global using NorthwindTraders.Data.Contracts;
+global using NorthwindTraders.Data.Dtos;
 global using NorthwindTraders.Data.Queries;
 global using NorthwindTraders.Data.Results;
 global using OpenTelemetry.Exporter;

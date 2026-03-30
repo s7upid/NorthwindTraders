@@ -1,4 +1,4 @@
-namespace NorthwindTraders.Data.Queries;
+namespace NorthwindTraders.Data.Dtos;
 
 /// <summary>
 /// Normalized paging, optional name filter, and sort options for catalog-style list queries.
