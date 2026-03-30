@@ -52,21 +52,6 @@ public static class WebApplicationExtensions
 
     public static void ConfigureEndpoints(this WebApplication app)
     {
-        app.MapGet(
-            "/",
-            () => Results.Ok(new
-            {
-                status = "ok",
-                service = "NorthwindTraders.Api",
-                note = "REST endpoints and request validation are added in the next commits.",
-            }));
-
-        app.MapGet("/api/db-check", async (NorthwindContext db, CancellationToken cancellationToken) =>
-        {
-            bool canConnect = await db.Database.CanConnectAsync(cancellationToken);
-            return Results.Ok(new { canConnect });
-        });
-
         app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = r => r.Tags.Contains("live") });
         app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = r => r.Tags.Contains("ready") });
 
