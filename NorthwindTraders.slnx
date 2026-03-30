@@ -5,4 +5,5 @@
   </Project>
   <Project Path="NorthwindTraders.Data\NorthwindTraders.Data.csproj" />
   <Project Path="NorthwindTraders.Api\NorthwindTraders.Api.csproj" />
+  <Project Path="NorthwindTraders.Tests\NorthwindTraders.Tests.csproj" />
 </Solution>

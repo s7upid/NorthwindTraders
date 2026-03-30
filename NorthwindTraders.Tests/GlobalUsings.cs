@@ -1,0 +1,11 @@
+global using Microsoft.AspNetCore.Hosting;
+global using Microsoft.AspNetCore.Mvc.Testing;
+global using Microsoft.Extensions.DependencyInjection;
+global using NorthwindTraders.Data;
+global using NorthwindTraders.Data.Models.Northwind;
+global using NorthwindTraders.Tests.Shared.Infrastructure;
+global using NorthwindTraders.Tests.Shared.Models;
+global using System.Net;
+global using System.Net.Http.Json;
+global using System.Text.Json;
+global using Xunit;
