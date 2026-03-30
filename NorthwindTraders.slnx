@@ -1,4 +1,8 @@
 <Solution>
+  <Project Path="NorthwindTraders.Client\NorthwindTraders.Client.esproj">
+    <Build />
+    <Deploy />
+  </Project>
   <Project Path="NorthwindTraders.Data\NorthwindTraders.Data.csproj" />
   <Project Path="NorthwindTraders.Api\NorthwindTraders.Api.csproj" />
 </Solution>
