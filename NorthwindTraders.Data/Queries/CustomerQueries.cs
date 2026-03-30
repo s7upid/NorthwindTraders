@@ -29,60 +29,39 @@ public sealed class CustomerQueries(NorthwindContext db, ILogger<CustomerQueries
 
             int skip = (page - 1) * pageSize;
 
-            var pageRows = await dbQuery
+            List<CustomerSummaryPageRow> pageRows = await dbQuery
                 .Skip(skip)
                 .Take(pageSize)
-                .Select(c => new { c.CustomerId, c.CompanyName, c.ContactName })
+                .Select(c => new CustomerSummaryPageRow(
+                    c.CustomerId,
+                    c.CompanyName,
+                    c.ContactName,
+                    c.Orders.Count))
                 .ToListAsync(cancellationToken);
 
             if (pageRows.Count == 0)
             {
-                return Result<PagedResultDto<CustomerSummaryDto>>.Ok(
-                    new PagedResultDto<CustomerSummaryDto>([], totalCount, page, pageSize));
+                return new PagedResultDto<CustomerSummaryDto>([], totalCount, page, pageSize);
             }
 
-            List<string> pageKeys = [.. pageRows.Select(r => r.CustomerId)];
-
-            var orderCountRows = await db.Orders.AsNoTracking()
-                .Where(o => o.CustomerId != null && pageKeys.Contains(o.CustomerId))
-                .GroupBy(o => o.CustomerId!)
-                .Select(g => new { CustomerId = g.Key, Count = g.Count() })
-                .ToListAsync(cancellationToken);
-
-            Dictionary<string, int> orderCountByCustomerId = orderCountRows.ToDictionary(x => x.CustomerId, x => x.Count);
-
             CustomerSummaryDto[] items = [.. pageRows.Select(r => new CustomerSummaryDto(
-                    r.CustomerId.TrimEnd(),
-                    r.CompanyName,
-                    r.ContactName,
-                    orderCountByCustomerId.GetValueOrDefault(r.CustomerId)))];
+                r.CustomerId.TrimEnd(),
+                r.CompanyName,
+                r.ContactName,
+                r.OrderCount))];
 
-            return Result<PagedResultDto<CustomerSummaryDto>>.Ok(
-                new PagedResultDto<CustomerSummaryDto>(items, totalCount, page, pageSize));
-        }
-        catch (SqlException ex)
-        {
-            logger.LogError(
-                ex,
-                "Database error listing customer summaries (filter: {Filter}, page: {Page}, pageSize: {PageSize}).",
-                query.NameFilter,
-                query.Page,
-                query.PageSize);
-            return Result<PagedResultDto<CustomerSummaryDto>>.Fail(
-                "Database is unavailable or the request timed out. Check that SQL Server is running and the connection string is correct.",
-                ResultCodes.ServiceUnavailable);
+            return new PagedResultDto<CustomerSummaryDto>(items, totalCount, page, pageSize);
         }
         catch (Exception ex)
         {
-            logger.LogError(
+            return QueryExceptionMapper.ToFailedResult<PagedResultDto<CustomerSummaryDto>>(
                 ex,
+                logger,
+                "Unable to load customers.",
                 "Failed to list customer summaries (filter: {Filter}, page: {Page}, pageSize: {PageSize}).",
                 query.NameFilter,
                 query.Page,
                 query.PageSize);
-            return Result<PagedResultDto<CustomerSummaryDto>>.Fail(
-                "Unable to load customers.",
-                ResultCodes.InternalError);
         }
     }
 
@@ -115,14 +94,16 @@ public sealed class CustomerQueries(NorthwindContext db, ILogger<CustomerQueries
                 return Result<CustomerDetailDto>.Fail("Customer not found.", ResultCodes.NotFound);
             }
 
-            return Result<CustomerDetailDto>.Ok(detail);
+            return detail;
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to load customer detail for id {CustomerId}.", customerId);
-            return Result<CustomerDetailDto>.Fail(
+            return QueryExceptionMapper.ToFailedResult<CustomerDetailDto>(
+                ex,
+                logger,
                 "Unable to load customer.",
-                ResultCodes.InternalError);
+                "Failed to load customer detail for id {CustomerId}.",
+                customerId);
         }
     }
 
@@ -141,16 +122,24 @@ public sealed class CustomerQueries(NorthwindContext db, ILogger<CustomerQueries
 
             string key = ToDatabaseKey(customerId);
 
-            bool exists = await db.Customers.AsNoTracking().AnyAsync(c => c.CustomerId == key, cancellationToken);
-            if (!exists)
+            int? orderTotalForCustomer = await db.Customers.AsNoTracking()
+                .Where(c => c.CustomerId == key)
+                .Select(c => (int?)c.Orders.Count)
+                .SingleOrDefaultAsync(cancellationToken);
+
+            if (orderTotalForCustomer is null)
             {
                 return Result<PagedResultDto<OrderHistoryItemDto>>.Fail("Customer not found.", ResultCodes.NotFound);
             }
 
+            int totalCount = orderTotalForCustomer.Value;
+
+            if (totalCount == 0)
+            {
+                return new PagedResultDto<OrderHistoryItemDto>([], 0, page, pageSize);
+            }
+
             IQueryable<Order> baseQuery = db.Orders.AsNoTracking().Where(o => o.CustomerId == key);
-
-            int totalCount = await baseQuery.CountAsync(cancellationToken);
-
             IQueryable<Order> ordered = ApplyOrderSort(baseQuery, sortBy, sortDescending);
 
             int skip = (page - 1) * pageSize;
@@ -164,15 +153,16 @@ public sealed class CustomerQueries(NorthwindContext db, ILogger<CustomerQueries
                     o.OrderDetails.Count))
                 .ToListAsync(cancellationToken);
 
-            return Result<PagedResultDto<OrderHistoryItemDto>>.Ok(
-                new PagedResultDto<OrderHistoryItemDto>(items, totalCount, page, pageSize));
+            return new PagedResultDto<OrderHistoryItemDto>(items, totalCount, page, pageSize);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to list orders for customer id {CustomerId}.", customerId);
-            return Result<PagedResultDto<OrderHistoryItemDto>>.Fail(
+            return QueryExceptionMapper.ToFailedResult<PagedResultDto<OrderHistoryItemDto>>(
+                ex,
+                logger,
                 "Unable to load orders.",
-                ResultCodes.InternalError);
+                "Failed to list orders for customer id {CustomerId}.",
+                customerId);
         }
     }
 
@@ -211,6 +201,12 @@ public sealed class CustomerQueries(NorthwindContext db, ILogger<CustomerQueries
                 ? query.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.OrderId)
                 : query.OrderBy(o => o.OrderDate).ThenBy(o => o.OrderId),
         };
+
+    private sealed record CustomerSummaryPageRow(
+        string CustomerId,
+        string CompanyName,
+        string? ContactName,
+        int OrderCount);
 
     private static string ToDatabaseKey(string customerId)
     {

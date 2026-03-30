@@ -37,20 +37,17 @@ public sealed class ProductQueries(NorthwindContext db, ILogger<ProductQueries> 
                     p.UnitsInStock ?? 0))
                 .ToListAsync(cancellationToken);
 
-            return Result<PagedResultDto<ProductSummaryDto>>.Ok(
-                new PagedResultDto<ProductSummaryDto>(items, totalCount, page, pageSize));
+            return new PagedResultDto<ProductSummaryDto>(items, totalCount, page, pageSize);
         }
         catch (Exception ex)
         {
-            logger.LogError(
+            return QueryExceptionMapper.ToFailedResult<PagedResultDto<ProductSummaryDto>>(
                 ex,
+                logger,
+                "Unable to load products.",
                 "Failed to list products (page: {Page}, pageSize: {PageSize}).",
                 query.Page,
                 query.PageSize);
-
-            return Result<PagedResultDto<ProductSummaryDto>>.Fail(
-                "Unable to load products.",
-                ResultCodes.InternalError);
         }
     }
 }
