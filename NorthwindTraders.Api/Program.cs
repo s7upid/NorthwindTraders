@@ -1,5 +1,6 @@
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
+builder.AddAppTelemetry();
 builder.AddDatabaseServices();
 builder.Services.AddControllers();
 
@@ -11,7 +12,7 @@ app.MapGet(
     {
         status = "ok",
         service = "NorthwindTraders.Api",
-        note = "EF Core is registered; use /api/db-check to verify the database.",
+        note = "Telemetry is on; next commits add the HTTP pipeline and REST endpoints.",
     }));
 
 app.MapGet("/api/db-check", async (NorthwindContext db, CancellationToken cancellationToken) =>
