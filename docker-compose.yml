@@ -32,7 +32,7 @@ services:
       dockerfile: NorthwindTraders.Api/Dockerfile
     environment:
       ASPNETCORE_URLS: http://0.0.0.0:5249
-      DOTNET_ENVIRONMENT: Development
+      ASPNETCORE_ENVIRONMENT: Docker
       ConnectionStrings__Northwind: "Server=sql,1433;Database=Northwind;User Id=sa;Password=${MSSQL_SA_PASSWORD:-Docker_Dev_P@ssw0rd};TrustServerCertificate=True;MultipleActiveResultSets=true"
     ports:
       - "5249:5249"

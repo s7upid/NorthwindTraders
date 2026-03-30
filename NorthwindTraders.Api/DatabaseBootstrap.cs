@@ -18,7 +18,6 @@ public static class DatabaseBootstrap
     {
         if (!configuration.GetValue("Northwind:ApplyInstnwndOnStartup", false))
         {
-            logger.LogDebug("Catalog bootstrap skipped (Northwind:ApplyInstnwndOnStartup is false)");
             return;
         }
 
