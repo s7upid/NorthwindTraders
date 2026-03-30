@@ -2,6 +2,34 @@ namespace NorthwindTraders.Api.Extensions;
 
 public static class WebApplicationExtensions
 {
+    public static async Task InitializeApplicationAsync(this WebApplication app)
+    {
+        await DatabaseBootstrap.ApplyIfNeededAsync(app.Configuration, app.Logger, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Opens the EF model and SQL connection pool before the first HTTP request so the initial
+    /// heavy query (customer directory with order counts) is less likely to time out.
+    /// </summary>
+    public static async Task WarmUpDataAccessAsync(this WebApplication app)
+    {
+        if (app.Environment.IsEnvironment("Testing"))
+        {
+            return;
+        }
+
+        try
+        {
+            await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<NorthwindContext>();
+            _ = await db.Customers.AsNoTracking().OrderBy(c => c.CustomerId).Take(1).CountAsync();
+        }
+        catch (Exception ex)
+        {
+            app.Logger.LogWarning(ex, "Database warmup failed; the first API request may be slow or return an error.");
+        }
+    }
+
     public static void ConfigureMiddleware(this WebApplication app)
     {
         app.UseExceptionHandler(errorApp =>

@@ -1,5 +1,6 @@
 global using FluentValidation;
 global using FluentValidation.AspNetCore;
+global using Microsoft.Data.SqlClient;
 global using Microsoft.AspNetCore.Diagnostics;
 global using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 global using Microsoft.AspNetCore.Http;
@@ -23,4 +24,6 @@ global using OpenTelemetry.Resources;
 global using OpenTelemetry.Trace;
 global using System.Collections.Generic;
 global using System.Diagnostics;
+global using System.Net.Sockets;
+global using System.Text.RegularExpressions;
 global using System.Threading.RateLimiting;
