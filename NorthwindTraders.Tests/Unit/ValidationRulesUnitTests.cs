@@ -1,4 +1,5 @@
 using FluentValidation;
+using FluentValidation.Results;
 using NorthwindTraders.Api.Models.Requests;
 using NorthwindTraders.Api.Validation;
 
@@ -9,25 +10,25 @@ public sealed class ValidationRulesUnitTests
     [Fact]
     public void CustomerList_rules_reject_page_size_above_limit()
     {
-        var validator = new PagedResultQueryValidator();
-        var query = new PagedResultQuery
+        PagedListRequestValidator validator = new PagedListRequestValidator();
+        PagedListRequest request = new PagedListRequest
         {
             Page = 1,
             PageSize = ValidationLimits.MaxTake + 1,
             SortBy = "companyName",
         };
 
-        var result = validator.Validate(query, opts => opts.IncludeRuleSets("customerList"));
+        ValidationResult result = validator.Validate(request, opts => opts.IncludeRuleSets("customerList"));
 
         Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, e => e.PropertyName == nameof(PagedResultQuery.PageSize));
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(PagedListRequest.PageSize));
     }
 
     [Fact]
     public void CustomerList_rules_accept_valid_sort_direction()
     {
-        var validator = new PagedResultQueryValidator();
-        var query = new PagedResultQuery
+        PagedListRequestValidator validator = new PagedListRequestValidator();
+        PagedListRequest request = new PagedListRequest
         {
             Page = 1,
             PageSize = 25,
@@ -35,7 +36,7 @@ public sealed class ValidationRulesUnitTests
             SortDir = "DESC",
         };
 
-        var result = validator.Validate(query, opts => opts.IncludeRuleSets("customerList"));
+        ValidationResult result = validator.Validate(request, opts => opts.IncludeRuleSets("customerList"));
 
         Assert.True(result.IsValid);
     }
@@ -43,9 +44,9 @@ public sealed class ValidationRulesUnitTests
     [Fact]
     public void CustomerId_rules_reject_invalid_characters()
     {
-        var validator = new CustomerIdRouteValidator();
+        CustomerIdRouteValidator validator = new CustomerIdRouteValidator();
 
-        var result = validator.Validate("ALF KI");
+        ValidationResult result = validator.Validate("ALF KI");
 
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("may only contain", StringComparison.OrdinalIgnoreCase));
@@ -54,9 +55,9 @@ public sealed class ValidationRulesUnitTests
     [Fact]
     public void CustomerId_rules_accept_trimmed_alphanumeric_dash_underscore()
     {
-        var validator = new CustomerIdRouteValidator();
+        CustomerIdRouteValidator validator = new CustomerIdRouteValidator();
 
-        var result = validator.Validate("  ALF-KI_123  ");
+        ValidationResult result = validator.Validate("  ALF-KI_123  ");
 
         Assert.True(result.IsValid);
     }

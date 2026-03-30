@@ -10,8 +10,8 @@ public sealed class ProductsApiIntegrationTests(TestingWebApplicationFactory fac
 
     public async Task InitializeAsync()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<NorthwindContext>();
+        using IServiceScope scope = _factory.Services.CreateScope();
+        NorthwindContext db = scope.ServiceProvider.GetRequiredService<NorthwindContext>();
         await db.Database.EnsureDeletedAsync();
         await db.Database.EnsureCreatedAsync();
 
@@ -39,10 +39,11 @@ public sealed class ProductsApiIntegrationTests(TestingWebApplicationFactory fac
     [Fact]
     public async Task GetProducts_returns_only_active_products()
     {
-        var response = await _client.GetAsync("/api/products?name=Chai");
+        HttpResponseMessage response = await _client.GetAsync(ApiRoutes.ProductsList("name=Chai"));
         response.EnsureSuccessStatusCode();
 
-        var page = await response.Content.ReadFromJsonAsync<PagedResultJson<ProductSummaryJson>>(JsonOpts);
+        PagedResultDto<ProductSummaryDto>? page =
+            await response.Content.ReadFromJsonAsync<PagedResultDto<ProductSummaryDto>>(JsonOpts);
 
         Assert.NotNull(page);
         Assert.Equal(1, page.TotalCount);
@@ -53,7 +54,7 @@ public sealed class ProductsApiIntegrationTests(TestingWebApplicationFactory fac
     [Fact]
     public async Task GetProducts_returns_400_when_page_size_exceeds_max()
     {
-        var response = await _client.GetAsync("/api/products?pageSize=500");
+        HttpResponseMessage response = await _client.GetAsync(ApiRoutes.ProductsList("pageSize=500"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

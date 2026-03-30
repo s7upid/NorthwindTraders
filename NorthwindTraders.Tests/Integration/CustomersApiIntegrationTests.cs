@@ -5,35 +5,53 @@ public sealed class CustomersApiIntegrationTests(TestingWebApplicationFactory fa
 {
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
+    /// <summary>Single seeded customer; change here only — tests and <see cref="InitializeAsync"/> use these values.</summary>
+    private const string SeedCustomerId = "ALFKI";
+    private const string SeedCompanyName = "Alfreds Futterkiste";
+    private const string SeedContactName = "Maria Anders";
+    private const string SeedCity = "Berlin";
+
+    /// <summary>Substring passed to <c>?name=</c> for contact filter test.</summary>
+    private const string SeedContactNameSearchTerm = "Maria";
+
+    private static readonly DateTimeOffset SeedOrderDate = new(2024, 6, 15, 12, 0, 0, TimeSpan.Zero);
+
+    private const decimal SeedOrderLineUnitPrice = 34.80m;
+    private const short SeedOrderLineQuantity = 2;
+    private const float SeedOrderLineDiscount = 0.05f;
+
+    private static decimal ExpectedSeedOrderTotalValue =>
+        SeedOrderLineUnitPrice * SeedOrderLineQuantity * (1m - (decimal)SeedOrderLineDiscount);
+
     private readonly HttpClient _client = factory.CreateClient();
     private readonly TestingWebApplicationFactory _factory = factory;
 
     public async Task InitializeAsync()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<NorthwindContext>();
+        using IServiceScope scope = _factory.Services.CreateScope();
+        NorthwindContext db = scope.ServiceProvider.GetRequiredService<NorthwindContext>();
         await db.Database.EnsureDeletedAsync();
         await db.Database.EnsureCreatedAsync();
 
-        var customer = new Customer
+        Customer customer = new()
         {
-            CustomerId = "ALFKI",
-            CompanyName = "Alfreds Futterkiste",
-            ContactName = "Maria Anders",
-            City = "Berlin",
+            CustomerId = SeedCustomerId,
+            CompanyName = SeedCompanyName,
+            ContactName = SeedContactName,
+            City = SeedCity,
         };
         db.Customers.Add(customer);
         await db.SaveChangesAsync();
 
-        var order = new Order
+        Order order = new()
         {
-            CustomerId = "ALFKI",
-            OrderDate = new DateTime(2024, 6, 15, 12, 0, 0, DateTimeKind.Utc),
+            CustomerId = SeedCustomerId,
+            OrderDate = SeedOrderDate.UtcDateTime,
         };
         db.Orders.Add(order);
         await db.SaveChangesAsync();
 
-        var product = new Product { ProductName = "Test", Discontinued = false };
+        Product product = new() { ProductName = "Test", Discontinued = false };
         db.Products.Add(product);
         await db.SaveChangesAsync();
 
@@ -41,9 +59,9 @@ public sealed class CustomersApiIntegrationTests(TestingWebApplicationFactory fa
         {
             OrderId = order.OrderId,
             ProductId = product.ProductId,
-            UnitPrice = 34.80m,
-            Quantity = 2,
-            Discount = 0.05f,
+            UnitPrice = SeedOrderLineUnitPrice,
+            Quantity = SeedOrderLineQuantity,
+            Discount = SeedOrderLineDiscount,
             Order = order,
             Product = product,
         });
@@ -55,40 +73,44 @@ public sealed class CustomersApiIntegrationTests(TestingWebApplicationFactory fa
     [Fact]
     public async Task GetCustomers_returns_summary_with_order_count()
     {
-        var response = await _client.GetAsync("/api/customers");
+        HttpResponseMessage response = await _client.GetAsync(ApiRoutes.Customers);
         response.EnsureSuccessStatusCode();
 
-        var page = await response.Content.ReadFromJsonAsync<PagedResultJson<CustomerSummaryJson>>(JsonOpts);
+        PagedResultDto<CustomerSummaryDto>? page =
+            await response.Content.ReadFromJsonAsync<PagedResultDto<CustomerSummaryDto>>(JsonOpts);
 
         Assert.NotNull(page);
         Assert.Equal(1, page.TotalCount);
         Assert.Single(page.Items);
-        Assert.Equal("ALFKI", page.Items[0].CustomerId);
-        Assert.Equal("Alfreds Futterkiste", page.Items[0].CompanyName);
-        Assert.Equal("Maria Anders", page.Items[0].ContactName);
+        Assert.Equal(SeedCustomerId, page.Items[0].CustomerId);
+        Assert.Equal(SeedCompanyName, page.Items[0].CompanyName);
+        Assert.Equal(SeedContactName, page.Items[0].ContactName);
         Assert.Equal(1, page.Items[0].OrderCount);
     }
 
     [Fact]
     public async Task GetCustomers_filters_by_contact_name()
     {
-        var response = await _client.GetAsync("/api/customers?name=Maria");
+        HttpResponseMessage response = await _client.GetAsync(
+            ApiRoutes.CustomersList($"name={Uri.EscapeDataString(SeedContactNameSearchTerm)}"));
         response.EnsureSuccessStatusCode();
 
-        var page = await response.Content.ReadFromJsonAsync<PagedResultJson<CustomerSummaryJson>>(JsonOpts);
+        PagedResultDto<CustomerSummaryDto>? page =
+            await response.Content.ReadFromJsonAsync<PagedResultDto<CustomerSummaryDto>>(JsonOpts);
 
         Assert.NotNull(page);
         Assert.Single(page.Items);
-        Assert.Equal("ALFKI", page.Items[0].CustomerId);
+        Assert.Equal(SeedCustomerId, page.Items[0].CustomerId);
     }
 
     [Fact]
     public async Task GetCustomers_returns_empty_when_no_match()
     {
-        var response = await _client.GetAsync("/api/customers?name=ZZZNOMATCH999");
+        HttpResponseMessage response = await _client.GetAsync(ApiRoutes.CustomersList("name=ZZZNOMATCH999"));
         response.EnsureSuccessStatusCode();
 
-        var page = await response.Content.ReadFromJsonAsync<PagedResultJson<CustomerSummaryJson>>(JsonOpts);
+        PagedResultDto<CustomerSummaryDto>? page =
+            await response.Content.ReadFromJsonAsync<PagedResultDto<CustomerSummaryDto>>(JsonOpts);
 
         Assert.NotNull(page);
         Assert.Equal(0, page.TotalCount);
@@ -98,59 +120,61 @@ public sealed class CustomersApiIntegrationTests(TestingWebApplicationFactory fa
     [Fact]
     public async Task GetCustomer_returns_profile()
     {
-        var response = await _client.GetAsync("/api/customers/ALFKI");
+        HttpResponseMessage response = await _client.GetAsync(ApiRoutes.Customer(SeedCustomerId));
         response.EnsureSuccessStatusCode();
 
-        var body = await response.Content.ReadFromJsonAsync<CustomerDetailJson>(JsonOpts);
+        CustomerDetailDto? body = await response.Content.ReadFromJsonAsync<CustomerDetailDto>(JsonOpts);
 
         Assert.NotNull(body);
-        Assert.Equal("ALFKI", body.CustomerId);
-        Assert.Equal("Alfreds Futterkiste", body.CompanyName);
-        Assert.Equal("Maria Anders", body.ContactName);
+        Assert.Equal(SeedCustomerId, body.CustomerId);
+        Assert.Equal(SeedCompanyName, body.CompanyName);
+        Assert.Equal(SeedContactName, body.ContactName);
     }
 
     [Fact]
     public async Task GetCustomerOrders_returns_totals_and_line_counts()
     {
-        var response = await _client.GetAsync("/api/customers/ALFKI/orders");
+        HttpResponseMessage response = await _client.GetAsync(ApiRoutes.CustomerOrders(SeedCustomerId));
         response.EnsureSuccessStatusCode();
 
-        var page = await response.Content.ReadFromJsonAsync<PagedResultJson<OrderHistoryJson>>(JsonOpts);
+        PagedResultDto<OrderHistoryItemDto>? page =
+            await response.Content.ReadFromJsonAsync<PagedResultDto<OrderHistoryItemDto>>(JsonOpts);
 
         Assert.NotNull(page);
         Assert.Equal(1, page.TotalCount);
         Assert.Single(page.Items);
 
-        var order = page.Items[0];
+        OrderHistoryItemDto order = page.Items[0];
         Assert.Equal(1, order.ProductLineCount);
-        Assert.Equal(34.80m * 2 * (1m - 0.05m), order.TotalValue);
+        Assert.Equal(ExpectedSeedOrderTotalValue, order.TotalValue);
     }
 
     [Fact]
     public async Task GetCustomer_returns_404_for_unknown_id()
     {
-        var response = await _client.GetAsync("/api/customers/XXXXX");
+        HttpResponseMessage response = await _client.GetAsync(ApiRoutes.Customer("XXXXX"));
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
     public async Task GetCustomers_returns_400_when_page_size_exceeds_max()
     {
-        var response = await _client.GetAsync("/api/customers?pageSize=500");
+        HttpResponseMessage response = await _client.GetAsync(ApiRoutes.CustomersList("pageSize=500"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("VALIDATION_ERROR", body.GetProperty("code").GetString());
-        Assert.True(body.GetProperty("message").GetString()?.Length > 0);
+        Assert.Equal(400, body.GetProperty("status").GetInt32());
+        Assert.True(body.GetProperty("detail").GetString()?.Length > 0);
     }
 
     [Fact]
     public async Task GetCustomer_returns_400_when_id_has_invalid_characters()
     {
-        var response = await _client.GetAsync("/api/customers/ALF%20KI");
+        HttpResponseMessage response = await _client.GetAsync(ApiRoutes.Customer("ALF KI"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("VALIDATION_ERROR", body.GetProperty("code").GetString());
     }
 }

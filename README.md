@@ -230,7 +230,7 @@ This produced richer endpoint metadata in Swagger UI from XML comments on contro
 
 > "Write xUnit integration tests using `WebApplicationFactory` with an in-memory EF Core provider. Cover customer list (with order count), name filtering, empty results, customer detail, customer orders (total value and line count), 404 for unknown ID, and 400 for invalid page size and malformed customer ID."
 
-The result is `CustomersApiTests.cs` and the supporting test DTOs (`CustomerSummaryJson`, `CustomerDetailJson`, `OrderHistoryJson`, `PagedResultJson`).
+The result is `CustomersApiIntegrationTests.cs` (and related tests), shared route helpers in `Tests/Shared/ApiRoutes.cs`, and JSON assertions using the same API DTOs as production (`CustomerSummaryDto`, `CustomerDetailDto`, `OrderHistoryItemDto`, `ProductSummaryDto`, `PagedResultDto<T>` from `NorthwindTraders.Data.Dtos`).
 
 ### Code review and patterns report
 
