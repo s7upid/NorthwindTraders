@@ -23,7 +23,7 @@ public sealed class ProductQueries(NorthwindContext db, ILogger<ProductQueries> 
 
             int totalCount = await dbQuery.CountAsync(cancellationToken);
 
-            dbQuery = ApplyProductSort(dbQuery, sortBy, sortDescending);
+            dbQuery = ProductListSort.ApplySort(dbQuery, sortBy, sortDescending);
 
             int skip = (page - 1) * pageSize;
             IReadOnlyList<ProductSummaryDto> items = await dbQuery
@@ -37,7 +37,8 @@ public sealed class ProductQueries(NorthwindContext db, ILogger<ProductQueries> 
                     p.UnitsInStock ?? 0))
                 .ToListAsync(cancellationToken);
 
-            return Result<PagedResultDto<ProductSummaryDto>>.Ok(new PagedResultDto<ProductSummaryDto>(items, totalCount, page, pageSize));
+            return Result<PagedResultDto<ProductSummaryDto>>.Ok(
+                new PagedResultDto<ProductSummaryDto>(items, totalCount, page, pageSize));
         }
         catch (Exception ex)
         {
@@ -52,24 +53,4 @@ public sealed class ProductQueries(NorthwindContext db, ILogger<ProductQueries> 
                 ResultCodes.InternalError);
         }
     }
-
-    private static IQueryable<Product> ApplyProductSort(IQueryable<Product> query, string sortBy, bool desc) =>
-        sortBy switch
-        {
-            ProductListSort.ProductId => desc
-                ? query.OrderByDescending(p => p.ProductId)
-                : query.OrderBy(p => p.ProductId),
-            ProductListSort.CategoryId => desc
-                ? query.OrderByDescending(p => p.CategoryId).ThenBy(p => p.ProductName)
-                : query.OrderBy(p => p.CategoryId).ThenBy(p => p.ProductName),
-            ProductListSort.UnitPrice => desc
-                ? query.OrderByDescending(p => p.UnitPrice).ThenBy(p => p.ProductName)
-                : query.OrderBy(p => p.UnitPrice).ThenBy(p => p.ProductName),
-            ProductListSort.UnitsInStock => desc
-                ? query.OrderByDescending(p => p.UnitsInStock).ThenBy(p => p.ProductName)
-                : query.OrderBy(p => p.UnitsInStock).ThenBy(p => p.ProductName),
-            _ => desc
-                ? query.OrderByDescending(p => p.ProductName).ThenBy(p => p.ProductId)
-                : query.OrderBy(p => p.ProductName).ThenBy(p => p.ProductId),
-        };
 }
