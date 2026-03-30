@@ -48,9 +48,18 @@ public static class WebApplicationBuilderExtensions
                     context.HttpContext.Response.Headers.RetryAfter = ((int)retryAfter.TotalSeconds).ToString();
                 }
 
-                await context.HttpContext.Response.WriteAsJsonAsync(
-                    new { code = "RATE_LIMITED", message = "Too many requests. Please try again later." },
-                    cancellationToken: token);
+                HttpContext httpContext = context.HttpContext;
+                httpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                httpContext.Response.ContentType = "application/problem+json; charset=utf-8";
+
+                ApiProblemBody body = ApiProblems.Create(
+                    httpContext,
+                    StatusCodes.Status429TooManyRequests,
+                    ResultCodes.RateLimited,
+                    title: "Too many requests.",
+                    detail: "Too many requests. Please try again later.");
+
+                await httpContext.Response.WriteAsJsonAsync(body, cancellationToken: token);
             };
 
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
@@ -108,24 +117,27 @@ public static class WebApplicationBuilderExtensions
         {
             options.InvalidModelStateResponseFactory = context =>
             {
-                var firstMessage = context.ModelState
+                string? firstDetail = context.ModelState
                     .Where(e => e.Value?.Errors.Count > 0)
                     .SelectMany(e => e.Value!.Errors)
                     .Select(e => e.ErrorMessage)
                     .FirstOrDefault();
 
-                var errors = context.ModelState
+                Dictionary<string, string[]> errors = context.ModelState
                     .Where(e => e.Value?.Errors.Count > 0)
                     .ToDictionary(
                         e => e.Key,
                         e => e.Value!.Errors.Select(err => err.ErrorMessage).ToArray());
 
-                return new BadRequestObjectResult(new
-                {
-                    code = ResultCodes.ValidationError,
-                    message = firstMessage ?? "Validation failed.",
-                    errors,
-                });
+                ApiProblemBody body = ApiProblems.Create(
+                    context.HttpContext,
+                    StatusCodes.Status400BadRequest,
+                    ResultCodes.ValidationError,
+                    title: "Validation failed.",
+                    detail: firstDetail ?? "One or more validation errors occurred.",
+                    errors);
+
+                return new BadRequestObjectResult(body);
             };
         });
 
@@ -138,7 +150,7 @@ public static class WebApplicationBuilderExtensions
                 document.Info.Description =
                     "Customer directory, order history, and product catalog. " +
                     "All JSON APIs are under `/api`. " +
-                    "Validation errors return 400 with `{ \"code\", \"message\", \"errors\" }`. " +
+                    "Error responses use a single problem JSON shape: title, status, detail, traceId, code, and optional errors (400 validation). " +
                     "Health: `GET /health/live` (liveness), `GET /health/ready` (includes database).";
                 return Task.CompletedTask;
             });

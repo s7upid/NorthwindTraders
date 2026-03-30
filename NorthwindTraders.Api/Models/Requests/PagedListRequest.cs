@@ -1,6 +1,9 @@
 namespace NorthwindTraders.Api.Models.Requests;
 
-public sealed class PagedResultQuery
+/// <summary>
+/// Query-string binding for paged list endpoints; controllers map this to <c>PagedListQuery</c> after normalization.
+/// </summary>
+public sealed class PagedListRequest
 {
     public string? Name { get; set; }
 

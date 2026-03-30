@@ -4,7 +4,10 @@ public static class WebApplicationExtensions
 {
     public static async Task InitializeApplicationAsync(this WebApplication app)
     {
-        await DatabaseBootstrap.ApplyIfNeededAsync(app.Configuration, app.Logger, CancellationToken.None);
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(
+            app.Lifetime.ApplicationStopping);
+
+        await DatabaseBootstrap.ApplyIfNeededAsync(app.Configuration, app.Logger, linked.Token);
     }
 
     public static void ConfigureMiddleware(this WebApplication app)
@@ -13,26 +16,30 @@ public static class WebApplicationExtensions
         {
             errorApp.Run(async context =>
             {
-                var loggerFactory = context.RequestServices.GetRequiredService<ILoggerFactory>();
-                var log = loggerFactory.CreateLogger("UnhandledException");
-                var feature = context.Features.Get<IExceptionHandlerFeature>();
+                ILoggerFactory loggerFactory = context.RequestServices.GetRequiredService<ILoggerFactory>();
+                ILogger log = loggerFactory.CreateLogger("UnhandledException");
+                IExceptionHandlerFeature? feature = context.Features.Get<IExceptionHandlerFeature>();
                 if (feature?.Error is { } ex)
                 {
                     log.LogError(ex, "Unhandled exception for {Method} {Path}",
                         context.Request.Method, context.Request.Path);
                 }
 
-                string traceId = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier;
                 context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-                await context.Response.WriteAsJsonAsync(new
-                {
-                    title = "Server error",
-                    status = 500,
-                    traceId,
-                    detail = app.Environment.IsDevelopment() && feature?.Error is { } devEx
-                        ? devEx.Message
-                        : "An unexpected error occurred.",
-                });
+                context.Response.ContentType = "application/problem+json; charset=utf-8";
+
+                string detail = app.Environment.IsDevelopment() && feature?.Error is { } devEx
+                    ? devEx.Message
+                    : "An unexpected error occurred.";
+
+                ApiProblemBody body = ApiProblems.Create(
+                    context,
+                    StatusCodes.Status500InternalServerError,
+                    ResultCodes.InternalError,
+                    title: "Server error.",
+                    detail: detail);
+
+                await context.Response.WriteAsJsonAsync(body, cancellationToken: context.RequestAborted);
             });
         });
 

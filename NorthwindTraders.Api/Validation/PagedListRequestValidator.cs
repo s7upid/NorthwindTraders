@@ -1,8 +1,8 @@
 namespace NorthwindTraders.Api.Validation;
 
-public sealed class PagedResultQueryValidator : AbstractValidator<PagedResultQuery>
+public sealed class PagedListRequestValidator : AbstractValidator<PagedListRequest>
 {
-    public PagedResultQueryValidator()
+    public PagedListRequestValidator()
     {
         RuleSet("customerList", () =>
         {
@@ -37,7 +37,7 @@ public sealed class PagedResultQueryValidator : AbstractValidator<PagedResultQue
         });
     }
 
-    private static void AddOptionalNameFilter(PagedResultQueryValidator v)
+    private static void AddOptionalNameFilter(PagedListRequestValidator v)
     {
         v.RuleFor(x => x.Name)
             .Must(n => string.IsNullOrEmpty(n) || n.Length <= ValidationLimits.MaxNameFilterLength)
@@ -45,7 +45,7 @@ public sealed class PagedResultQueryValidator : AbstractValidator<PagedResultQue
                 $"Name filter must be at most {ValidationLimits.MaxNameFilterLength} characters.");
     }
 
-    private static void AddPagingAndSortRules(PagedResultQueryValidator v)
+    private static void AddPagingAndSortRules(PagedListRequestValidator v)
     {
         v.RuleFor(x => x.Page)
             .InclusiveBetween(1, ValidationLimits.MaxPage)

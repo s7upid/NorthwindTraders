@@ -6,32 +6,25 @@ namespace NorthwindTraders.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 public sealed class CustomersController(
-    ICustomerQueries customers,
+    ICustomerQueries customerQueries,
     ILogger<CustomersController> logger) : ControllerBase
 {
     /// <summary>
     /// Retrieves a paged list of customers with optional company or contact name filter and server-side sorting.
     /// </summary>
-    /// <param name="query">Paging, name filter, and sort options.</param>
+    /// <param name="request">Paging, name filter, and sort options.</param>
     /// <param name="cancellationToken">Cancellation token for the operation.</param>
     /// <returns>
     /// Paged customer summaries with total count on success; validation or service errors map to the appropriate status codes.
     /// </returns>
     [HttpGet]
     public async Task<IActionResult> GetCustomers(
-        [FromQuery][CustomizeValidator(RuleSet = "customerList")] PagedResultQuery query,
+        [FromQuery][CustomizeValidator(RuleSet = "customerList")] PagedListRequest request,
         CancellationToken cancellationToken)
     {
-        string sortBy = string.IsNullOrWhiteSpace(query.SortBy) ? CustomerListSort.Default : query.SortBy.Trim().ToLowerInvariant();
+        PagedListQuery pagedListQuery = PagedListRequestMapper.ToCustomerSummariesQuery(request);
 
-        PagedListQuery listQuery = new(
-            string.IsNullOrWhiteSpace(query.Name) ? null : query.Name.Trim(),
-            query.Page,
-            query.PageSize,
-            sortBy,
-            string.Equals(query.SortDir, "desc", StringComparison.OrdinalIgnoreCase));
-
-        Result<PagedResultDto<CustomerSummaryDto>> result = await customers.ListSummariesAsync(listQuery, cancellationToken);
+        Result<PagedResultDto<CustomerSummaryDto>> result = await customerQueries.ListSummariesAsync(pagedListQuery, cancellationToken);
         return result.ToActionResult(this, logger);
     }
 
@@ -39,7 +32,7 @@ public sealed class CustomersController(
     /// Retrieves a paged order history for the specified customer, including totals and line counts per order.
     /// </summary>
     /// <param name="customerId">Route-bound Northwind customer identifier (for example ALFKI).</param>
-    /// <param name="query">Paging and sort options (do not send name).</param>
+    /// <param name="request">Paging and sort options (do not send name).</param>
     /// <param name="cancellationToken">Cancellation token for the operation.</param>
     /// <returns>
     /// Paged order history on success; 404 if the customer does not exist; other failures map to validation or service status codes.
@@ -47,19 +40,12 @@ public sealed class CustomersController(
     [HttpGet("{customerId}/orders")]
     public async Task<IActionResult> GetCustomerOrders(
         [FromRoute] string customerId,
-        [FromQuery][CustomizeValidator(RuleSet = "customerOrders")] PagedResultQuery query,
+        [FromQuery][CustomizeValidator(RuleSet = "customerOrders")] PagedListRequest request,
         CancellationToken cancellationToken)
     {
-        string sortBy = string.IsNullOrWhiteSpace(query.SortBy)
-            ? CustomerOrdersListSort.Default
-            : query.SortBy.Trim().ToLowerInvariant();
-        bool sortDescending = string.IsNullOrWhiteSpace(query.SortDir)
-            ? sortBy == CustomerOrdersListSort.OrderDate
-            : string.Equals(query.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        PagedListQuery pagedListQuery = PagedListRequestMapper.ToCustomerOrdersQuery(request);
 
-        PagedListQuery listQuery = new(null, query.Page, query.PageSize, sortBy, sortDescending);
-
-        Result<PagedResultDto<OrderHistoryItemDto>> result = await customers.ListCustomerOrdersAsync(customerId.Trim(), listQuery, cancellationToken);
+        Result<PagedResultDto<OrderHistoryItemDto>> result = await customerQueries.ListCustomerOrdersAsync(customerId.Trim(), pagedListQuery, cancellationToken);
         return result.ToActionResult(this, logger);
     }
 
@@ -76,7 +62,7 @@ public sealed class CustomersController(
         [FromRoute] string customerId,
         CancellationToken cancellationToken)
     {
-        Result<CustomerDetailDto> result = await customers.GetDetailAsync(customerId.Trim(), cancellationToken);
+        Result<CustomerDetailDto> result = await customerQueries.GetDetailAsync(customerId.Trim(), cancellationToken);
         return result.ToActionResult(this, logger);
     }
 }
