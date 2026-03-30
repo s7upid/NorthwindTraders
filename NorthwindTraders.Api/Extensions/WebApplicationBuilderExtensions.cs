@@ -101,6 +101,33 @@ public static class WebApplicationBuilderExtensions
     public static WebApplicationBuilder AddWebServices(this WebApplicationBuilder builder)
     {
         builder.Services.AddControllers();
+        builder.Services.AddFluentValidationAutoValidation(c => c.DisableDataAnnotationsValidation = true);
+        builder.Services.AddValidatorsFromAssemblyContaining<CustomersController>();
+
+        builder.Services.Configure<ApiBehaviorOptions>(options =>
+        {
+            options.InvalidModelStateResponseFactory = context =>
+            {
+                var firstMessage = context.ModelState
+                    .Where(e => e.Value?.Errors.Count > 0)
+                    .SelectMany(e => e.Value!.Errors)
+                    .Select(e => e.ErrorMessage)
+                    .FirstOrDefault();
+
+                var errors = context.ModelState
+                    .Where(e => e.Value?.Errors.Count > 0)
+                    .ToDictionary(
+                        e => e.Key,
+                        e => e.Value!.Errors.Select(err => err.ErrorMessage).ToArray());
+
+                return new BadRequestObjectResult(new
+                {
+                    code = ResultCodes.ValidationError,
+                    message = firstMessage ?? "Validation failed.",
+                    errors,
+                });
+            };
+        });
 
         builder.Services.AddOpenApi(options =>
         {
@@ -111,6 +138,7 @@ public static class WebApplicationBuilderExtensions
                 document.Info.Description =
                     "Customer directory, order history, and product catalog. " +
                     "All JSON APIs are under `/api`. " +
+                    "Validation errors return 400 with `{ \"code\", \"message\", \"errors\" }`. " +
                     "Health: `GET /health/live` (liveness), `GET /health/ready` (includes database).";
                 return Task.CompletedTask;
             });

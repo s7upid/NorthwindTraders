@@ -1,3 +1,5 @@
+global using FluentValidation;
+global using FluentValidation.AspNetCore;
 global using Microsoft.AspNetCore.Diagnostics;
 global using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 global using Microsoft.AspNetCore.Http;
@@ -10,6 +12,7 @@ global using NorthwindTraders.Api.Controllers;
 global using NorthwindTraders.Api.Extensions;
 global using NorthwindTraders.Api.Models.Requests;
 global using NorthwindTraders.Api.Observability;
+global using NorthwindTraders.Api.Validation;
 global using NorthwindTraders.Data;
 global using NorthwindTraders.Data.Contracts;
 global using NorthwindTraders.Data.Queries;
