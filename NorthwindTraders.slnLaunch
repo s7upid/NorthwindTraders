@@ -1,0 +1,17 @@
+[
+  {
+    "Name": "StartApp",
+    "Projects": [
+      {
+        "Path": "NorthwindTraders.Api\\NorthwindTraders.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "NorthwindTraders.Client\\NorthwindTraders.Client.esproj",
+        "Action": "Start",
+        "DebugTarget": "localhost (Chrome)"
+      }
+    ]
+  }
+]

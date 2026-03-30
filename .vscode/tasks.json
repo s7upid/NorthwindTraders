@@ -1,0 +1,119 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Docker: SQL Server (detached)",
+      "type": "shell",
+      "command": "docker compose up -d sql && docker compose wait sql",
+      "windows": {
+        "command": "docker compose up -d sql; if ($?) { & '${workspaceFolder}/scripts/wait-sql-tcp.ps1' }"
+      },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Docker: database + API + client (compose up)",
+      "type": "shell",
+      "command": "docker compose up --build",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "northwind-docker"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Docker: compose down",
+      "type": "shell",
+      "command": "docker compose down",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "API: dotnet run (http)",
+      "type": "shell",
+      "command": "dotnet run --launch-profile http",
+      "options": {
+        "cwd": "${workspaceFolder}/NorthwindTraders.Api"
+      },
+      "group": {
+        "kind": "build"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "northwind-dev"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Client: npm install & dev",
+      "type": "shell",
+      "command": "npm install && bash \"${workspaceFolder}/scripts/wait-api-http.sh\" && npm run dev",
+      "windows": {
+        "command": "npm install; if ($?) { & '${workspaceFolder}/scripts/wait-api-http.ps1'; if ($?) { npm run dev } }"
+      },
+      "options": {
+        "cwd": "${workspaceFolder}/NorthwindTraders.Client"
+      },
+      "group": {
+        "kind": "build"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "northwind-dev"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Local API + Client (terminals only)",
+      "dependsOn": [
+        "API: dotnet run (http)",
+        "Client: npm install & dev"
+      ],
+      "dependsOrder": "parallel",
+      "group": {
+        "kind": "build"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Docker SQL + local API + Client (default build)",
+      "dependsOn": [
+        "Docker: SQL Server (detached)",
+        "Local API + Client (terminals only)"
+      ],
+      "dependsOrder": "sequence",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

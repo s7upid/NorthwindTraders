@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="NorthwindTraders.Data\NorthwindTraders.Data.csproj" />
+  <Project Path="NorthwindTraders.Api\NorthwindTraders.Api.csproj" />
+</Solution>
