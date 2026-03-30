@@ -12,4 +12,6 @@ public readonly record struct Result<T>
 
     public static Result<T> Fail(string error, string? code = null) =>
         new() { IsSuccess = false, Error = error, Code = code };
+
+    public static implicit operator Result<T>(T value) => Ok(value);
 }
