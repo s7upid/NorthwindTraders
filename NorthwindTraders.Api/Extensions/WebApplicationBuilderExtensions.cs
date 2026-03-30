@@ -28,4 +28,94 @@ public static class WebApplicationBuilderExtensions
 
         return builder;
     }
+
+    public static WebApplicationBuilder AddApplicationServices(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddScoped<ICustomerQueries, CustomerQueries>();
+        builder.Services.AddScoped<IProductQueries, ProductQueries>();
+
+        builder.Services.AddHealthChecks()
+            .AddCheck("live", () => HealthCheckResult.Healthy(), tags: ["live"])
+            .AddDbContextCheck<NorthwindContext>("database", tags: ["ready"]);
+
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = async (context, token) =>
+            {
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retryAfter))
+                {
+                    context.HttpContext.Response.Headers.RetryAfter = ((int)retryAfter.TotalSeconds).ToString();
+                }
+
+                await context.HttpContext.Response.WriteAsJsonAsync(
+                    new { code = "RATE_LIMITED", message = "Too many requests. Please try again later." },
+                    cancellationToken: token);
+            };
+
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+            {
+                string key = httpContext.Connection.RemoteIpAddress?.ToString()
+                    ?? httpContext.Request.Headers.Host.ToString();
+                return RateLimitPartition.GetSlidingWindowLimiter(key, _ => new SlidingWindowRateLimiterOptions
+                {
+                    PermitLimit = 400,
+                    Window = TimeSpan.FromMinutes(1),
+                    SegmentsPerWindow = 4,
+                    AutoReplenishment = true,
+                });
+            });
+        });
+
+        builder.Services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+                ["application/json", "application/problem+json"]);
+        });
+
+        return builder;
+    }
+
+    public static WebApplicationBuilder AddCorsServices(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddCors(options =>
+        {
+            options.AddDefaultPolicy(policy =>
+            {
+                policy.WithOrigins(
+                        "http://localhost:3000",
+                        "http://127.0.0.1:3000",
+                        "http://localhost:8080",
+                        "http://127.0.0.1:8080",
+                        "http://localhost",
+                        "http://127.0.0.1")
+                    .AllowAnyHeader()
+                    .AllowAnyMethod();
+            });
+        });
+
+        return builder;
+    }
+
+    public static WebApplicationBuilder AddWebServices(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddControllers();
+
+        builder.Services.AddOpenApi(options =>
+        {
+            options.AddDocumentTransformer((document, _, _) =>
+            {
+                document.Info.Title = "Northwind Traders API";
+                document.Info.Version = "v1";
+                document.Info.Description =
+                    "Customer directory, order history, and product catalog. " +
+                    "All JSON APIs are under `/api`. " +
+                    "Health: `GET /health/live` (liveness), `GET /health/ready` (includes database).";
+                return Task.CompletedTask;
+            });
+        });
+
+        return builder;
+    }
 }
